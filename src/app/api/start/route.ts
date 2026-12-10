@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { PRODUCT_API_URL, PROVISION_SECRET, instantEnabled, THEMES } from "@/lib/instant";
+import { e164Problem, checkE164 } from "@/lib/phone";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -22,6 +23,7 @@ export async function POST(req: Request) {
   if (!s("name")) errors.name = "Enter your name";
   if (!EMAIL.test(s("email"))) errors.email = "Enter an email address like name@company.com";
   if ((typeof b.password === "string" ? b.password : "").length < 8) errors.password = "Use at least 8 characters";
+  { const m = e164Problem(s("phone")); if (m) errors.phone = m; }
   if (Object.keys(errors).length) return NextResponse.json({ ok: false, code: "INVALID", errors }, { status: 422 });
   if (!instantEnabled()) return NextResponse.json({ ok: false, code: "NOT_CONFIGURED" }, { status: 503 });
   const ip = (req.headers.get("x-vercel-forwarded-for") || req.headers.get("x-real-ip") || req.headers.get("x-forwarded-for") || "local").split(",")[0].trim().slice(0, 64);
@@ -39,12 +41,33 @@ export async function POST(req: Request) {
     const utm = [ref.searchParams.get("utm_source"), ref.searchParams.get("utm_campaign")].filter(Boolean).join(" / ");
     source = `${page}${utm ? ` (${utm})` : ""}`.slice(0, 80);
   } catch { /* no referring page */ }
+  // The browser's own record of how they first found us is better than the page they happened to sign up on.
+  { const f = (b.ctx as { first?: { ref?: string; landing?: string; utm?: Record<string, string> } } | undefined)?.first;
+    if (f && typeof f === "object") { const utm = f.utm && typeof f.utm === "object" ? [f.utm.source, f.utm.campaign].filter((x) => typeof x === "string").join(" / ") : "";
+      const from = typeof f.ref === "string" && f.ref ? f.ref.split("/")[0] : utm ? "" : "Direct"; source = [from, utm && `(${utm})`].filter(Boolean).join(" ").slice(0, 80) || source; } }
+
+  // Everything we know about this sign-up, for the lead profile in the control panel (see lib/lead-profile.ts in the app):
+  // the device (from the browser's own description), where the connection is, and the visit history the browser kept.
+  const ua = (req.headers.get("user-agent") ?? "").slice(0, 300);
+  const ctx = (b.ctx && typeof b.ctx === "object" ? b.ctx : {}) as Record<string, unknown>;
+  const clip = (x: unknown, n = 120): unknown => typeof x === "string" ? x.slice(0, n) : typeof x === "number" || typeof x === "boolean" || x === null ? x
+    : Array.isArray(x) ? x.slice(0, 15).map((y) => clip(y, n)) : x && typeof x === "object" ? Object.fromEntries(Object.entries(x).slice(0, 20).map(([k, y]) => [k.slice(0, 30), clip(y, n)])) : null;
+  const ph = checkE164(s("phone"));
+  const lead = {
+    ua, device: /iPad|Tablet/i.test(ua) ? "Tablet" : /Mobi|Android|iPhone/i.test(ua) ? "Mobile" : "Desktop",
+    os: /Windows/.test(ua) ? "Windows" : /iPhone|iPad|iOS/.test(ua) ? "iOS" : /Android/.test(ua) ? "Android" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "",
+    browser: /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "",
+    inApp: /FBAN|FBAV|Instagram|LinkedInApp|Line\//.test(ua) ? (/Instagram/.test(ua) ? "Instagram" : /LinkedIn/.test(ua) ? "LinkedIn" : "Facebook") : "",
+    region: header("x-vercel-ip-country-region").slice(0, 20), lat: header("x-vercel-ip-latitude").slice(0, 12), lon: header("x-vercel-ip-longitude").slice(0, 12), ipTz: header("x-vercel-ip-timezone").slice(0, 40),
+    phoneCountry: ph.iso, signupPage: s("plan") ? "Pricing / subscribe" : "Instant demo", plan: s("plan").slice(0, 20), billing: s("billing").slice(0, 10),
+    ...(clip(ctx) as Record<string, unknown>),
+  };
 
   try {
     const res = await fetch(`${PRODUCT_API_URL}/api/provision`, {
       method: "POST", cache: "no-store",
       headers: { Authorization: `Bearer ${PROVISION_SECRET}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ company: s("company"), name: s("name"), email: s("email"), password: b.password, theme: THEMES.some((t) => t.id === s("theme")) ? s("theme") : "ocean", phone: s("phone").slice(0, 40), country, city, source,
+      body: JSON.stringify({ company: s("company"), name: s("name"), email: s("email"), password: b.password, theme: THEMES.some((t) => t.id === s("theme")) ? s("theme") : "ocean", phone: s("phone").slice(0, 40), country, city, source, lead,
         // Coming from the pricing page: the chosen plan travels with the sign-up, so the workspace opens on "how to pay".
         ...(["starter", "growth", "business"].includes(s("plan").toLowerCase()) ? { plan: s("plan"), billing: s("billing") === "annual" ? "annual" : "monthly", currency: s("currency").slice(0, 3) } : {}) }),
     });

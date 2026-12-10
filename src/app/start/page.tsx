@@ -3,11 +3,14 @@ import { pageMeta } from "@/lib/meta";
 import Link from "next/link";
 import StartForm from "@/components/StartForm";
 import { instantEnabled, TRIAL_DAYS } from "@/lib/instant";
+import { headers } from "next/headers";
 
 export const metadata: Metadata = pageMeta({ title: "Start your free demo", description: "Get your own Toursside workspace in seconds, with your company name and colours and sample orders to try.", path: "/start" });
 export const dynamic = "force-dynamic";
 
-export default function Start() {
+export default async function Start() {
+  // The visitor's country as the host sees it: the phone field starts on its code.
+  const country = ((await headers()).get("x-vercel-ip-country") ?? "").toUpperCase();
   if (!instantEnabled()) return (
     <div className="wrap"><div className="page-head" style={{ paddingBottom: 120 }}>
       <h1 className="duo md"><span className="thin">Instant demos</span><span className="bold">open soon.</span></h1>
@@ -21,7 +24,7 @@ export default function Start() {
         <h1 className="duo md"><span className="thin">Your workspace,</span><span className="bold">ready in seconds.</span></h1>
         <p className="lede">Your own Toursside workspace with your name and colours, filled with sample orders. <b>Free for {TRIAL_DAYS} days.</b></p>
       </div>
-      <StartForm trialDays={TRIAL_DAYS} />
+      <StartForm trialDays={TRIAL_DAYS} country={country} />
       <aside className="aside wz-aside">
         <h2>What you get</h2>
         <ol>

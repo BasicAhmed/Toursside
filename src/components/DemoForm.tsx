@@ -5,7 +5,7 @@ import { useRequest } from "./useRequest";
 import { whatsappLink } from "@/lib/site";
 import { DemoPass } from "./wizard/LivePreview";
 import Confetti from "./wizard/Confetti";
-import { Wizard, Step, Field, Chips, Suggest, emailHelp } from "./wizard/kit";
+import { Wizard, Step, Field, Chips, Suggest, emailHelp, PhoneValueField } from "./wizard/kit";
 import { useWizard, useSaved, forget, readFields } from "./wizard/useWizard";
 
 const TEAM = ["Just me", "2 to 5", "6 to 15", "16 to 50", "More than 50"];
@@ -23,7 +23,7 @@ const KEY = "ts-wizard-demo";
 const NAMES = ["You", "Your agency", "Today", "Reaching you"];
 const STEP_OF: Record<string, number> = { name: 0, company: 0, country: 0, sells: 1, team: 1, volume: 1, current: 2, goal: 2, email: 3, phone: 3, time: 3 };
 const NEED = [["name", "company", "country"], [], ["goal"], ["email", "phone"]];
-const TEXT = ["name", "company", "country", "email", "phone"];
+const TEXT = ["name", "company", "country", "email"];
 
 export default function DemoForm() {
   const r = useRequest("demo", { name: "", company: "", email: "", phone: "", country: "", sells: "", team: "", volume: "", current: "", goal: "", time: "" });
@@ -103,7 +103,7 @@ export default function DemoForm() {
           <Field id="email" label="Work email" lead type="email" inputMode="email" {...field("email")} autoComplete="email" capitalize="none">
             <Suggest label="Finish your email address" items={emailHelp(v.email)} onPick={(x) => { set("email", x); document.getElementById("f-email")?.focus(); }} />
           </Field>
-          <Field id="phone" label="Phone or WhatsApp" type="tel" inputMode="tel" {...field("phone")} autoComplete="tel" placeholder="+20 100 000 0000" enter="send" />
+          <PhoneValueField id="phone" label="WhatsApp number" value={v.phone} onChange={(x) => set("phone", x)} error={e.phone} ok={!!v.phone && !r.errorOf("phone")} onBlur={() => r.flag("phone")} enter="send" />
         </div>
         <Chips id="day" label="When suits you?" optional small options={DAYS} value={when.day} onChange={pick("day")} />
         <Chips id="part" label="Time of day" optional small options={PARTS} value={when.part} onChange={pick("part")} />

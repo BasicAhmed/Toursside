@@ -4,6 +4,7 @@ import "@fontsource-variable/hanken-grotesk";
 import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import Touch from "@/components/Touch";
 import { SITE } from "@/lib/site";
 import { instantEnabled } from "@/lib/instant";
 
@@ -28,6 +29,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Header instant={instantEnabled()} />
         <main id="main">{children}</main>
         <Footer />
+        <Touch />
       </body>
     </html>
   );

@@ -1,4 +1,5 @@
 "use client";
+import { PHONE_COUNTRIES, byIso, flag, formatNational, readPhone, splitE164, toE164, guessCountry } from "@/lib/phone";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { Wiz } from "./useWizard";
 
@@ -171,4 +172,47 @@ export function emailHelp(email: string): { text: string; value: string }[] {
   if (TYPOS[dom]) return [{ text: `Did you mean ${user}@${TYPOS[dom]}?`, value: `${user}@${TYPOS[dom]}` }];
   if (dom.includes(".") && !DOMAINS.some((d) => d.startsWith(dom))) return [];
   return DOMAINS.filter((d) => d.startsWith(dom) && d !== dom).slice(0, 4).map((d) => ({ text: `@${d}`, value: `${user}@${d}` }));
+}
+
+/** WhatsApp number: country picker (guessed from where they are) + the number, checked and spaced as they type.
+ *  Pasting "+20 100 123 4567" or "00966…" picks the country by itself; a leading 0 is dropped; Arabic digits work. */
+export function PhoneField({ id, label, iso, national, onChange, error, ok, onBlur, lead, enter = "next", hint }: {
+  id: string; label: string; iso: string; national: string; onChange: (v: { iso: string; national: string }) => void;
+  error?: string; ok?: boolean; onBlur?: () => void; lead?: boolean; enter?: "next" | "go" | "send"; hint?: React.ReactNode;
+}) {
+  const active = useContext(Active);
+  const c = byIso(iso);
+  const blur = onBlur ? (e: React.FocusEvent) => { if ((e.relatedTarget as HTMLElement | null)?.closest?.("button, select")) return; window.setTimeout(onBlur, 160); } : undefined;
+  const describedBy = [error ? `e-${id}` : "", `h-${id}`].filter(Boolean).join(" ");
+  return (
+    <div className={`wf wf-phone${ok && !error ? " ok" : ""}${error ? " bad" : ""}`}>
+      <label htmlFor={`f-${id}`}>{label}</label>
+      <div className="wf-box">
+        <span className="wf-cc">
+          <span aria-hidden="true" className="wf-cc-face">{c ? `${flag(c.iso)} +${c.code}` : "+"}</span>
+          <select aria-label="Country code" value={iso} tabIndex={tab(active)} onChange={(e) => { onChange({ iso: e.target.value, national }); document.getElementById(`f-${id}`)?.focus(); }}>
+            {PHONE_COUNTRIES.map((x) => <option key={x.iso} value={x.iso}>{flag(x.iso)} {x.name} (+{x.code})</option>)}
+          </select>
+        </span>
+        <input id={`f-${id}`} name={id} type="tel" inputMode="tel" autoComplete="tel-national" enterKeyHint={enter} tabIndex={tab(active)} data-autofocus={lead ? "" : undefined}
+          value={formatNational(iso, national)} placeholder={c?.example ?? "Your number"} aria-invalid={error ? true : undefined} aria-describedby={describedBy} onBlur={blur}
+          onChange={(e) => onChange(readPhone(e.target.value, iso))}
+          onPaste={(e) => { const t = e.clipboardData.getData("text"); if (t) { e.preventDefault(); onChange(readPhone(t, iso)); } }} />
+        <span className="wf-tick" aria-hidden="true"><Tick /></span>
+      </div>
+      <p className="wf-hint" id={`h-${id}`}>{hint ?? (c ? <>We&apos;ll send your demo details on WhatsApp. Example: <b dir="ltr">+{c.code} {c.example}</b></> : "We'll send your demo details on WhatsApp.")}</p>
+      <p className="err" id={`e-${id}`} aria-live="polite">{error || ""}</p>
+    </div>
+  );
+}
+
+/** PhoneField for forms that keep the whole number in one value ("+201001234567"); the country is remembered here. */
+export function PhoneValueField({ id, label, value, onChange, error, ok, onBlur, lead, enter }: {
+  id: string; label: string; value: string; onChange: (v: string) => void; error?: string; ok?: boolean; onBlur?: () => void; lead?: boolean; enter?: "next" | "go" | "send";
+}) {
+  const [iso, setIso] = useState("EG");
+  useEffect(() => { setIso((cur) => splitE164(value, guessCountry()).iso || cur); /* only on first show */ /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  const { national } = splitE164(value, iso);
+  return <PhoneField id={id} label={label} iso={iso} national={value ? national : ""} error={error} ok={ok} onBlur={onBlur} lead={lead} enter={enter}
+    onChange={(x) => { setIso(x.iso); onChange(x.national ? toE164(x.iso, x.national) : ""); }} />;
 }

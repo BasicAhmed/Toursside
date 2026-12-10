@@ -8,7 +8,8 @@ import { planLine } from "@/lib/requests";
 import { CURRENCIES, localAmount, money, moneyYear, rateNote, LOCAL_PRICE, type CurrencyCode } from "@/lib/currency";
 import { COMPANY_MAX, previewSlug } from "@/lib/slug";
 import LivePreview, { handoffBox } from "./wizard/LivePreview";
-import { Wizard, Step, Field, Chips, Suggest, Strength, Count, TickIcon, emailHelp } from "./wizard/kit";
+import { Wizard, Step, Field, Chips, Suggest, Strength, Count, TickIcon, emailHelp, PhoneValueField } from "./wizard/kit";
+import { signupContext } from "@/lib/touch";
 import { useWizard, useSaved, forget, readFields } from "./wizard/useWizard";
 
 const NAMES = ["Plan", "Your business", "Your details", "Review and send"];
@@ -16,7 +17,7 @@ const TEAM = ["Just me", "2 to 5", "6 to 15", "16 to 50", "More than 50"];
 const KEY = "ts-wizard-subscribe";
 const STEP_OF: Record<string, number> = { plan: 0, billing: 0, company: 1, country: 1, team: 1, name: 2, email: 2, phone: 2, password: 2, website: 3, notes: 3 };
 const NEED = [["plan", "billing"], ["company", "country"], ["name", "email", "phone"], ["website", "notes"]];
-const TEXT = ["company", "country", "name", "email", "phone"];
+const TEXT = ["company", "country", "name", "email"];
 // Where each currency is used, offered as a one-tap suggestion for the country field (never filled in for them).
 const HOME: Partial<Record<CurrencyCode, string>> = { QAR: "Qatar", AED: "United Arab Emirates", SAR: "Saudi Arabia", BHD: "Bahrain", OMR: "Oman", KWD: "Kuwait", EGP: "Egypt", GBP: "United Kingdom" };
 const COUNTRIES = ["Egypt", "Saudi Arabia", "United Arab Emirates", "Qatar"];
@@ -62,7 +63,7 @@ export default function SubscribeFlow({ initialPlan, initialBilling, currency = 
     setFrom(handoffBox(app.current, strip.current));
     setCreating(true); setCreateErr(""); (document.activeElement as HTMLElement | null)?.blur?.();
     try {
-      const res = await fetch("/api/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ company: now.company, name: now.name, email: now.email, phone: now.phone, password: pw, plan: now.plan, billing: now.billing, currency, website_url: hp }) });
+      const res = await fetch("/api/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ company: now.company, name: now.name, email: now.email, phone: now.phone, ctx: (() => { try { return signupContext(); } catch { return null; } })(), password: pw, plan: now.plan, billing: now.billing, currency, website_url: hp }) });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok && data.loginUrl) { forget(KEY); setOpenUrl(data.loginUrl); return; } // stay locked: the film is playing
       lock.current = false; setCreating(false);
@@ -173,7 +174,7 @@ export default function SubscribeFlow({ initialPlan, initialBilling, currency = 
             <Field id="email" label="Work email" type="email" inputMode="email" {...field("email")} autoComplete="email" capitalize="none">
               <Suggest label="Finish your email address" items={emailHelp(v.email)} onPick={(x) => { set("email", x); document.getElementById("f-email")?.focus(); }} />
             </Field>
-            <Field id="phone" label="Phone or WhatsApp" type="tel" inputMode="tel" {...field("phone")} autoComplete="tel" placeholder="+20 100 000 0000" />
+            <PhoneValueField id="phone" label="WhatsApp number" value={v.phone} onChange={(x) => set("phone", x)} error={e.phone} ok={!!v.phone && !r.errorOf("phone")} onBlur={() => r.flag("phone")} />
             {instant ? <Field id="password" label="Choose a password for your workspace" type="password" value={password} error={pwErr} ok={password.length >= 8} onChange={(x) => { setPassword(x); setPwErr(""); }} autoComplete="new-password" placeholder="At least 8 characters"><Strength value={password} /></Field> : null}
           </div>
         </Step>

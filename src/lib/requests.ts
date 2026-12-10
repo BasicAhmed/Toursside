@@ -1,3 +1,4 @@
+import { e164Problem } from "./phone";
 import { PLANS, priceOf, perOf, type PlanId, type Billing } from "./site";
 import { isCurrency, money, moneyYear, LOCAL_PRICE, type CurrencyCode } from "./currency";
 
@@ -23,8 +24,8 @@ export function validate(kind: Kind, v: Values): Record<string, string> {
   need("company", "Enter your company name");
   if (!v.email?.trim()) e.email = "Enter your email address";
   else if (!EMAIL.test(v.email.trim())) e.email = "Enter an email address like name@company.com";
-  if (!v.phone?.trim()) e.phone = "Enter a phone or WhatsApp number";
-  else if (v.phone.replace(/\D/g, "").length < 7) e.phone = "Enter the full number with country code";
+  if (!v.phone?.trim()) e.phone = "Enter your WhatsApp number";
+  else { const m = e164Problem(v.phone.trim().startsWith("+") ? v.phone : `+${v.phone.replace(/^0+/, "")}`); if (m) e.phone = m; }
   need("country", "Enter your country");
   if (kind === "subscribe" && !(v.plan in PLANS)) e.plan = "Choose a plan";
   if (kind === "subscribe" && v.billing !== "monthly" && v.billing !== "annual") e.billing = "Choose monthly or annual billing";

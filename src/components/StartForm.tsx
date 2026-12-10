@@ -5,13 +5,15 @@ import { THEMES } from "@/lib/instant";
 import { COMPANY_MAX, previewSlug, validCompany } from "@/lib/slug";
 import WorkspaceBuilder, { type Box } from "./WorkspaceBuilder";
 import LivePreview, { handoffBox } from "./wizard/LivePreview";
-import { Wizard, Step, Field, Suggest, Strength, TickIcon, EMAIL, emailHelp } from "./wizard/kit";
+import { Wizard, Step, Field, PhoneField, Suggest, Strength, TickIcon, EMAIL, emailHelp } from "./wizard/kit";
+import { phoneProblem, toE164, byIso } from "@/lib/phone";
+import { signupContext } from "@/lib/touch";
 import { useWizard, useSaved, forget, readFields } from "./wizard/useWizard";
 
 type Status = "idle" | "creating" | "failed";
 const KEY = "ts-wizard-start";
 const NAMES = ["Company", "Colours", "You", "Password"];
-const STEP_OF: Record<string, number> = { company: 0, theme: 1, name: 2, email: 2, password: 3 };
+const STEP_OF: Record<string, number> = { company: 0, theme: 1, name: 2, email: 2, phone: 2, password: 3 };
 const TEXT = ["company", "name", "email"];
 // The same rules the server applies (src/app/api/start/route.ts), so a tick here means the server will agree.
 const RULES: Record<string, (x: string) => string> = {
@@ -19,10 +21,12 @@ const RULES: Record<string, (x: string) => string> = {
   name: (x) => (x.trim() ? "" : "Enter your name"),
   email: (x) => (EMAIL.test(x.trim()) ? "" : x.trim() ? "Enter an email address like name@company.com" : "Enter your email address"),
   password: (x) => (x.length >= 8 ? "" : "Use at least 8 characters"),
+  // Kept as "<country>|<number>" so one rule can check both (lib/phone.ts, the same check the server makes).
+  phone: (x) => { const [iso = "", n = ""] = x.split("|"); return phoneProblem(iso, n); },
 };
 
-export default function StartForm({ trialDays = 14 }: { trialDays?: number }) {
-  const [v, setV] = useState({ company: "", name: "", email: "", theme: "ocean" });
+export default function StartForm({ trialDays = 14, country = "" }: { trialDays?: number; country?: string }) {
+  const [v, setV] = useState({ company: "", name: "", email: "", theme: "ocean", phone: `${byIso(country) ? country.toUpperCase() : "EG"}|` });
   const [password, setPassword] = useState(""); // never saved anywhere
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<Status>("idle");
@@ -43,13 +47,14 @@ export default function StartForm({ trialDays = 14 }: { trialDays?: number }) {
     if (!THEMES.some((t) => t.id === got.theme)) got.theme = "ocean";
     setV(got);
     // Back to where they were, but never past an answer that is missing (the password is not kept, so at most its step).
-    const firstBad = !RULES.company(got.company) ? (!RULES.name(got.name) && !RULES.email(got.email) ? 3 : 2) : 0;
+    if (!/^[A-Z]{2}\|\d*$/.test(got.phone)) got.phone = v.phone;
+    const firstBad = !RULES.company(got.company) ? (!RULES.name(got.name) && !RULES.email(got.email) && !RULES.phone(got.phone) ? 3 : 2) : 0;
     wz.restore(Math.min(Number(saved?.step) || 0, firstBad));
   });
   // Anything the browser filled in before the page woke up.
   useEffect(() => { const dom = readFields(wz.root.current, TEXT); setV((s) => { const n = { ...s }; for (const k of TEXT) if (dom[k] && !n[k as keyof typeof n]) (n as Record<string, string>)[k] = dom[k]; return n; }); }, [wz.root]);
 
-  const fields = [["company"], [], ["name", "email"], ["password"]][wz.step];
+  const fields = [["company"], [], ["name", "email", "phone"], ["password"]][wz.step];
   const ready = fields.every((k) => !RULES[k](all[k]));
 
   const submit = async () => {
@@ -70,7 +75,7 @@ export default function StartForm({ trialDays = 14 }: { trialDays?: number }) {
     setStatus("creating"); setMessage(""); (document.activeElement as HTMLElement | null)?.blur?.();
     const fail = (m: string) => { setMessage(m); setStatus("failed"); };
     try {
-      const res = await fetch("/api/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ company: now.company, name: now.name, email: now.email, password: now.password, theme: v.theme, website_url: hp }) });
+      const res = await fetch("/api/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ company: now.company, name: now.name, email: now.email, phone: toE164(...(v.phone.split("|") as [string, string])), password: now.password, theme: v.theme, website_url: hp, ctx: (() => { try { return signupContext(); } catch { return null; } })() }) });
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok && data.loginUrl) { forget(KEY); setUrl(data.loginUrl); return; } // stay locked: the film is playing
       if (data.errors) { setErrors(data.errors); setStatus("idle"); const k = Object.keys(data.errors)[0]; wz.go(STEP_OF[k] ?? wz.step, `f-${k}`); }
@@ -121,13 +126,15 @@ export default function StartForm({ trialDays = 14 }: { trialDays?: number }) {
           </fieldset>
         </Step>
 
-        <Step wz={wz} index={2} title="Who's signing in?" sub="You'll be the owner. Add your team once you're inside.">
+        <Step wz={wz} index={2} title="Who's signing in?" sub="You'll be the owner. We'll send your demo link on WhatsApp too.">
           <div className="wf-pair">
             <Field id="name" label="Your name" lead value={v.name} error={errors.name} ok={!RULES.name(v.name)} onChange={(x) => set("name", x)} onBlur={blur("name")} autoComplete="name" capitalize="words" />
             <Field id="email" label="Work email" type="email" inputMode="email" value={v.email} error={errors.email} ok={!RULES.email(v.email)} onChange={(x) => set("email", x)} onBlur={blur("email")} autoComplete="email" capitalize="none">
               <Suggest label="Finish your email address" items={emailHelp(v.email)} onPick={(x) => { set("email", x); document.getElementById("f-email")?.focus(); }} />
             </Field>
           </div>
+          <PhoneField id="phone" label="WhatsApp number" iso={v.phone.split("|")[0]} national={v.phone.split("|")[1] ?? ""} error={errors.phone} ok={!RULES.phone(v.phone)}
+            onChange={({ iso, national }) => set("phone", `${iso}|${national}`)} onBlur={blur("phone")} />
         </Step>
 
         <Step wz={wz} index={3} title="Last thing: a password" sub={<>You sign in with {EMAIL.test(v.email.trim()) ? <b>{v.email.trim()}</b> : "your email"} and this password.</>}>
