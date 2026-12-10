@@ -196,7 +196,15 @@ export function PhoneField({ id, label, iso, national, onChange, error, ok, onBl
         </span>
         <input id={`f-${id}`} name={id} type="tel" inputMode="tel" autoComplete="tel-national" enterKeyHint={enter} tabIndex={tab(active)} data-autofocus={lead ? "" : undefined}
           value={formatNational(iso, national)} placeholder={c?.example ?? "Your number"} aria-invalid={error ? true : undefined} aria-describedby={describedBy} onBlur={blur}
-          onChange={(e) => onChange(readPhone(e.target.value, iso))}
+          onChange={(e) => {
+            // Backspace right after a space only removes the space, which the spacing would put straight back: remove the digit before it.
+            const next = readPhone(e.target.value, iso), shown = formatNational(iso, national);
+            if (next.iso === iso && next.national === national && e.target.value.length < shown.length) {
+              const at = e.target.selectionStart ?? shown.length, before = shown.slice(0, at + 1).replace(/\D/g, "").length;
+              next.national = national.slice(0, Math.max(0, before - 1)) + national.slice(before);
+            }
+            onChange(next);
+          }}
           onPaste={(e) => { const t = e.clipboardData.getData("text"); if (t) { e.preventDefault(); onChange(readPhone(t, iso)); } }} />
         <span className="wf-tick" aria-hidden="true"><Tick /></span>
       </div>
