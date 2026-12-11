@@ -10,8 +10,8 @@
   --rule-dark: rgba(233,238,240,.12); --rule-light: #DCE4E1; --glass: rgba(10,33,52,.85);
   --field: rgba(233,238,240,.06); --field-line: rgba(233,238,240,.2);
   --bad: #FF8F8F;
-  --display: "Outfit Variable", "Outfit", system-ui, sans-serif;
-  --body: "Hanken Grotesk Variable", "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: var(--font-outfit), "Outfit Variable", "Outfit", system-ui, sans-serif;
+  --body: var(--font-hanken), "Hanken Grotesk Variable", "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
   --wrap: 1240px; --gutter: clamp(16px, 5vw, 56px);
 }
 *, *::before, *::after { box-sizing: border-box; }

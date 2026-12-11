@@ -1,12 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/outfit";
-import "@fontsource-variable/hanken-grotesk";
+import localFont from "next/font/local";
 import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import Touch from "@/components/Touch";
 import { SITE } from "@/lib/site";
 import { instantEnabled } from "@/lib/instant";
+
+// The two typefaces, served with the site and preloaded so headings and text appear in the right font straight away
+// (they used to be found only after the stylesheet loaded). Same files as before, from the @fontsource-variable packages.
+const outfit = localFont({ src: "../../node_modules/@fontsource-variable/outfit/files/outfit-latin-wght-normal.woff2", variable: "--font-outfit", weight: "100 900", display: "swap" });
+const hanken = localFont({ src: "../../node_modules/@fontsource-variable/hanken-grotesk/files/hanken-grotesk-latin-wght-normal.woff2", variable: "--font-hanken", weight: "100 900", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
@@ -23,7 +27,7 @@ export const viewport: Viewport = { themeColor: "#071827", width: "device-width"
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${outfit.variable} ${hanken.variable}`}>
       <body>
         <a className="skip" href="#main">Skip to content</a>
         <Header instant={instantEnabled()} />
