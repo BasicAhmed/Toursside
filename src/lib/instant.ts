@@ -10,7 +10,8 @@ export async function cardPayments(): Promise<boolean> {
   if (asked && Date.now() - asked.at < 60_000) return asked.value; // asked at most once a minute
   let value = false;
   try {
-    const res = await fetch(`${PRODUCT_API_URL}/api/provision`, { cache: "no-store", signal: AbortSignal.timeout(3000) });
+    // Kept in Vercel's shared data cache for 5 minutes, so a page never waits for the product on a new server.
+    const res = await fetch(`${PRODUCT_API_URL}/api/provision`, { next: { revalidate: 300 }, signal: AbortSignal.timeout(2500) });
     value = res.ok && (await res.json()).cardPayments === true;
   } catch { value = false; }
   asked = { at: Date.now(), value };
