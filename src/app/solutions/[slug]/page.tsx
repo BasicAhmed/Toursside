@@ -6,7 +6,9 @@ import { pageMeta } from "@/lib/meta";
 import { arFor } from "@/lib/seo-ar";
 import { instantEnabled } from "@/lib/instant";
 
-export const dynamic = "force-dynamic";
+// Built once when the site is published and served straight from Vercel's network: these pages are the same for everyone.
+export const dynamicParams = false;
+export const generateStaticParams = () => SOLUTIONS.map((x) => ({ slug: x.slug }));
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const s = solutionBySlug((await params).slug); if (!s) return {};
   return pageMeta({ title: s.title, fullTitle: `${s.title} | Toursside`, description: s.description, path: `/solutions/${s.slug}`, type: "article", languages: (() => { const ar = arFor(`/solutions/${s.slug}`); return ar ? { en: `/solutions/${s.slug}`, ar } : undefined; })() });

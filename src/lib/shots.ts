@@ -29,9 +29,6 @@ export const SHOTS = {
 } as const;
 export type ShotKey = keyof typeof SHOTS;
 
-// The hero film and its poster frame (1600 x 1000).
-export const HERO = { mp4: "/video/hero.mp4", webm: "/video/hero.webm", poster: "/video/hero-poster.webp", w: 1600, h: 1000 } as const;
-
 // Alt text for the shots that appear on more than one page.
 export const SHOT_ALT = {
   orders: "Toursside orders list with tour, hotel, visa, transport and flight orders in one table, showing travel dates, payment progress, status and the next step for each",

@@ -6,7 +6,9 @@ import { pageMeta } from "@/lib/meta";
 import { arFor } from "@/lib/seo-ar";
 import { SHOT_ALT } from "@/lib/shots";
 
-export const dynamic = "force-dynamic";
+// Built once when the site is published and served straight from Vercel's network: these pages are the same for everyone.
+export const dynamicParams = false;
+export const generateStaticParams = () => REGIONS.map((x) => ({ slug: x.slug }));
 const find = (slug: string) => REGIONS.find((r) => r.slug === slug);
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const r = find((await params).slug); if (!r) return {};
